@@ -37,7 +37,7 @@ function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     const err = new Error(
-      'GEMINI_API_KEY is not configured on the server. Add your Gemini API key in Settings > Secrets to enable the AI Assistant.'
+      'GEMINI_API_KEY is not configured on the server. Set GEMINI_API_KEY in your server/hosting environment variables (Render/Vercel/server .env; never VITE_*) to enable live AI replies.'
     );
     (err as Error & { statusCode?: number }).statusCode = 503;
     throw err;
@@ -166,6 +166,52 @@ function isRetryableError(err: unknown): boolean {
   return /RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|fetch failed|ETIMEDOUT|ECONNRESET/i.test(msg);
 }
 
+function buildFallbackAssistantReply(
+  message: string,
+  context?: AssistantContextInfo,
+): AssistantStructuredReply {
+  const q = message.toLowerCase();
+  const portal = context?.portal || 'rider';
+
+  let reply =
+    portal === 'driver'
+      ? 'Live AI is currently offline (server GEMINI_API_KEY not configured or rate-limited). Drivers can still go online with phone-only GPS, accept queued trips, share the 4-digit Start PIN, and track the 80/20 earnings split.'
+      : 'Live AI is currently offline (server GEMINI_API_KEY not configured or rate-limited). You can still book rides with Cash at K 0.00 wallet balance, use queued dispatch when no cabs are online, and verify your 4-digit Start PIN.';
+
+  let needsEscalation = false;
+  let category: AssistantStructuredReply['escalation_category'] = 'support';
+  let subject = 'Assistant fallback inquiry';
+  let reason = 'Live AI unavailable; user may want human Administration follow-up.';
+
+  if (/price|pricing|per-km|fare|rate|cost|charter|gst|split|80\/20/.test(q)) {
+    reply =
+      'Per-km pricing combines a base flag-fall, distance per km, and estimated trip time in PGK (shown in your fare quote before booking). Cash works even with a K 0.00 wallet; Charter rides bill by booked hours, and driver payouts follow the 80/20 split.';
+  } else if (/wallet|cash|cellmoni|card|promo|joy-pom12|referral|credit/.test(q)) {
+    reply =
+      'Cash works immediately with a K 0.00 wallet balance. Wallet, CellMoni, and Card payments require sufficient funds or top-up. Referral code JOY-POM12 applies eligible promo credits when validated at checkout.';
+  } else if (/driver|zero|no drivers|queue|queued|pin|gps|map/.test(q)) {
+    reply =
+      'If 0 drivers show online in Port Moresby, your request can still queue for automatic allocation and generates a 4-digit Start PIN. Check GPS/location permissions and confirm your backend WebSocket host is configured.';
+  } else if (/refund|dispute|overcharge|lost|safety|account|password|approve|suspend/.test(q)) {
+    needsEscalation = true;
+    category = /lost/.test(q) ? 'lost_item' : /safety/.test(q) ? 'safety' : /refund|dispute|overcharge/.test(q) ? 'dispute' : 'support';
+    subject = portal === 'driver' ? 'Driver account/support escalation' : 'Rider trip/billing escalation';
+    reason = 'Account, billing, safety, or lost-item requests require JoyRide PNG Administration.';
+    reply = `${reply} Because this involves account, billing, safety, or lost-item handling, please tap "Escalate to Admin" below.`;
+  }
+
+  return {
+    reply,
+    needs_admin_escalation: needsEscalation,
+    escalation_category: category,
+    escalation_subject: subject,
+    escalation_reason: reason,
+    quick_replies: needsEscalation
+      ? ['Escalate to Admin', 'How does per-km pricing work?', 'Cash vs Wallet payment']
+      : ['How does per-km pricing work?', 'Queued dispatch & Start PIN', 'Escalate to Admin'],
+  };
+}
+
 export async function runJoyRideAssistant(params: {
   message: string;
   history?: AssistantHistoryTurn[];
@@ -254,7 +300,7 @@ export async function runJoyRideAssistant(params: {
 
   const rawMsg = lastError instanceof Error ? lastError.message : 'Unable to reach AI Assistant.';
   if (/API_KEY_INVALID|PERMISSION_DENIED|403/i.test(rawMsg)) {
-    const err = new Error('The Gemini API key appears invalid or lacks permission. Please check it in Settings > Secrets.');
+    const err = new Error('The Gemini API key appears invalid or lacks permission. Verify GEMINI_API_KEY in your server/hosting environment variables.');
     (err as Error & { statusCode?: number }).statusCode = 502;
     throw err;
   }
@@ -262,6 +308,15 @@ export async function runJoyRideAssistant(params: {
     const err = new Error('The AI Assistant is experiencing high demand right now. Please try again in a moment or escalate to Admin.');
     (err as Error & { statusCode?: number }).statusCode = 429;
     throw err;
+  }
+  const statusCode = (lastError as { status?: number; statusCode?: number } | undefined)?.status
+    ?? (lastError as { statusCode?: number } | undefined)?.statusCode;
+  if (
+    statusCode === 503 ||
+    statusCode === 429 ||
+    /GEMINI_API_KEY|quota|RESOURCE_EXHAUSTED|API key|permission|401|403/i.test(rawMsg)
+  ) {
+    return buildFallbackAssistantReply(params.message, params.context);
   }
   const err = new Error(rawMsg);
   (err as Error & { statusCode?: number }).statusCode = 502;

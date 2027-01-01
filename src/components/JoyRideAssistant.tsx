@@ -315,7 +315,7 @@ export function JoyRideAssistant({
             setUnreadAdminReplyCount(0);
           }}
           aria-label="Open JoyRide AI Assistant"
-          className="fixed bottom-5 right-4 sm:right-6 z-[950] min-h-[48px] pl-3.5 pr-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-950/25 border border-emerald-400/40 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold transition-transform hover:scale-[1.03] active:scale-[0.98]"
+          className="fixed bottom-4 right-3 sm:bottom-5 sm:right-6 z-[950] min-h-[48px] pl-3.5 pr-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl shadow-emerald-950/25 border border-emerald-400/40 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold transition-transform hover:scale-[1.03] active:scale-[0.98]"
         >
           <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/15">
             <Sparkles className="w-3.5 h-3.5" />
@@ -334,7 +334,7 @@ export function JoyRideAssistant({
         <div
           role="dialog"
           aria-label="JoyRide PNG AI Assistant"
-          className="fixed bottom-3 right-3 left-3 sm:left-auto sm:right-6 sm:bottom-5 z-[960] sm:w-[400px] h-[min(640px,calc(100dvh-2rem))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
+          className="fixed bottom-3 right-3 left-3 sm:left-auto sm:right-6 sm:bottom-5 z-[960] w-[calc(100vw-1.5rem)] sm:w-[360px] xl:w-[400px] h-[min(640px,calc(100dvh-2rem))] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
