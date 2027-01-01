@@ -1,15 +1,15 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
-    <title>JoyRide PNG — Port Moresby Taxi &amp; Cab Platform</title>
+    <title>JoyRide PNG â€” Port Moresby Taxi &amp; Cab Platform</title>
     <meta
       name="description"
       content="Port Moresby taxi and cab hailing platform unifying Rider, Driver Partner, and Admin Operations over one real-time Express and Socket.io backend."
     />
-    <meta property="og:title" content="JoyRide PNG — Port Moresby Taxi &amp; Cab Platform" />
+    <meta property="og:title" content="JoyRide PNG â€” Port Moresby Taxi &amp; Cab Platform" />
     <meta
       property="og:description"
       content="Port Moresby taxi and cab hailing platform unifying Rider, Driver Partner, and Admin Operations over one real-time Express and Socket.io backend."
@@ -22,9 +22,31 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+      <meta name="theme-color" content="#059669" />
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('portal') || '').toLowerCase();
+        var seg = window.location.pathname.toLowerCase().replace(/^\/+|\/+$/g, '').split('/')[0];
+        var p = (q === 'rider' || q === 'driver' || q === 'admin') ? q
+              : (seg === 'rider' || seg === 'driver' || seg === 'admin') ? seg
+              : 'rider';
+        var link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = '/manifest-' + p + '.webmanifest';
+        document.head.appendChild(link);
+        var titles = {
+          rider: 'JoyRide PNG — Rider',
+          driver: 'JoyRide PNG — Driver Partner',
+          admin: 'JoyRide PNG — Admin Operations'
+        };
+        document.title = titles[p];
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
+

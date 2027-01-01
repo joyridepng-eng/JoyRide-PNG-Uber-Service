@@ -63,14 +63,19 @@ function LoadingScreen({ message = 'Loading JoyRide...' }: { message?: string })
  * - /admin or ?portal=admin -> JoyRide Admin
  */
 function resolvePortal(): PortalRole {
-  if (typeof window === 'undefined') return 'admin';
+  const envPortal = (import.meta.env.VITE_APP_PORTAL as string | undefined)?.toLowerCase();
+  if (envPortal === 'rider' || envPortal === 'driver' || envPortal === 'admin') {
+    return envPortal;
+  }
+  if (typeof window === 'undefined') return 'rider';
   const params = new URLSearchParams(window.location.search);
   const queryPortal = params.get('portal')?.toLowerCase();
   const firstSegment = window.location.pathname.toLowerCase().replace(/^\/+|\/+$/g, '').split('/')[0];
   const candidate = queryPortal || firstSegment;
   if (candidate === 'rider') return 'rider';
   if (candidate === 'driver') return 'driver';
-  return 'admin';
+  if (candidate === 'admin') return 'admin';
+  return 'rider';
 }
 
 function isDispatchRadarRoute(): boolean {
@@ -399,3 +404,4 @@ export default function App() {
     </div>
   );
 }
+
