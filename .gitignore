@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.joyride-data.json
+.joyride-data.json.tmp
+.joyride-backups/
+playwright-report/
+test-results/
+*.before-*
