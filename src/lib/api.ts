@@ -73,15 +73,43 @@ export function createJoyRideSocket(
   _userId?: string,
   token?: string | null
 ): Socket {
-  return io({
+  const rawUrl = (
+    import.meta.env.VITE_SOCKET_URL ||
+    import.meta.env.VITE_API_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  let isVercelHost = false;
+  if (rawUrl) {
+    try {
+      isVercelHost = /vercel\.app$/i.test(new URL(rawUrl).hostname);
+    } catch {
+      isVercelHost = true;
+    }
+  }
+
+  if (!rawUrl || isVercelHost) {
+    console.warn('[socket] Missing or Vercel-origin VITE_SOCKET_URL; disabling socket reconnect loop.');
+    return io('http://127.0.0.1:0', {
+      autoConnect: false,
+      reconnection: false,
+      auth: { token: token || '' },
+    });
+  }
+
+  return io(rawUrl, {
+    path: '/socket.io/',
     transports: ['websocket', 'polling'],
     auth: {
       token: token || '',
     },
     reconnection: true,
-    reconnectionAttempts: Infinity,
-    reconnectionDelay: 1000,
-    reconnectionDelayMax: 10_000,
+    reconnectionAttempts: 5,
+    reconnectionDelay: 2000,
+    reconnectionDelayMax: 15_000,
+    randomizationFactor: 0.5,
     timeout: 10_000,
   });
 }
