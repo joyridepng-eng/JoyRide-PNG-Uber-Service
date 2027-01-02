@@ -1870,6 +1870,73 @@ export async function createJoyRideServer(options?: {
   });
 
   // Strict Refresh Token Rotation + Reuse Detection
+  app.post('/api/admin/login', loginRateLimiter, (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Username and password are required.' });
+    }
+    const rawIdentifier = (parsed.data.identifier || parsed.data.username || parsed.data.phone || '').trim();
+    const identifierLower = rawIdentifier.toLowerCase();
+    const user = db.users.find(
+      (u) =>
+        u.role === 'admin' &&
+        (u.username?.toLowerCase() === identifierLower || u.email?.toLowerCase() === identifierLower)
+    );
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid admin credentials.' });
+    }
+    if (user.locked_until && Date.now() < user.locked_until) {
+      const minsLeft = Math.ceil((user.locked_until - Date.now()) / 60000);
+      return res.status(423).json({
+        error: `Account temporarily locked due to failed logins. Try again in ${minsLeft} minute(s).`,
+      });
+    }
+    if (!verifyPasswordBcrypt(parsed.data.password, user.password_hash)) {
+      user.failed_login_attempts = (user.failed_login_attempts || 0) + 1;
+      if (user.failed_login_attempts >= 5) {
+        user.locked_until = Date.now() + 15 * 60 * 1000;
+        user.failed_login_attempts = 0;
+        saveDatabase(db);
+        return res.status(423).json({
+          error: 'Account locked for 15 minutes after 5 failed login attempts.',
+        });
+      }
+      saveDatabase(db);
+      return res.status(401).json({ error: 'Invalid admin credentials.' });
+    }
+    if (user.is_blocked) {
+      return res.status(403).json({ error: 'This admin account has been suspended.' });
+    }
+
+    user.failed_login_attempts = 0;
+    user.locked_until = null;
+    if (req.body?.device_id) user.device_id = req.body.device_id;
+    saveDatabase(db);
+
+    const adminSubRole = user.admin_sub_role || 'super_admin';
+    const sessionId = `sid_${Date.now().toString(36)}_${crypto.randomBytes(8).toString('hex')}`;
+    const adminTokenVersion = db.admin_token_version ?? user.token_version ?? 0;
+    const token = signAccessToken({
+      sub: user.id,
+      role: 'admin',
+      admin_sub_role: adminSubRole,
+      tv: adminTokenVersion,
+      sid: sessionId,
+    });
+
+    return res.json({
+      token,
+      admin_sub_role: adminSubRole,
+      user: {
+        id: user.id,
+        name: user.name,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        admin_sub_role: adminSubRole,
+      },
+    });
+  });
   app.post('/api/auth/refresh', refreshRateLimiter, (req, res) => {
     const refreshToken = String(req.body?.refresh_token || '');
     const decoded = verifyRefreshToken(refreshToken);

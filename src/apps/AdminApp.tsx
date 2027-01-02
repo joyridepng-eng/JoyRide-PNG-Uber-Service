@@ -112,6 +112,9 @@ export function AdminApp({
   const [selectedRole, setSelectedRole] = useState<AdminSubRole>('super_admin');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [adminUsername, setAdminUsername] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminLoginBusy, setAdminLoginBusy] = useState(false);
   const [devSessionFailed, setDevSessionFailed] = useState(false);
   const autoUnlockAttemptedForUidRef = useRef<string | null>(null);
   const devSessionAttemptedRef = useRef(false);
@@ -732,7 +735,7 @@ export function AdminApp({
               Operations Manager sign in
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Restricted Google access. Sign in with an administrator account authorized by the JoyRide PNG server policy.
+              Sign in with your assigned administrator username and password. Role permissions are verified server-side.
             </p>
           </div>
 
@@ -741,60 +744,72 @@ export function AdminApp({
               {authError}
             </div>
           )}
-
-          {/* Segmented Role Selector */}
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Role permission level
-            </label>
-            <div
-              role="group"
-              aria-label="Admin role permission level"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-1 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl"
-            >
-              {[
-                { id: 'super_admin' as const, label: 'Operations Manager' },
-                { id: 'support' as const, label: 'Support Ops' },
-                { id: 'finance' as const, label: 'Finance' },
-              ].map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setSelectedRole(r.id)}
-                  aria-pressed={selectedRole === r.id}
-                  className={`min-h-[44px] py-2 px-3 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                    selectedRole === r.id
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-700/60'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setAuthError(null);
+              setAdminLoginBusy(true);
+              try {
+                const res = await apiRequest<{ token: string; admin_sub_role?: AdminSubRole }>(
+                  '/api/admin/login',
+                  {
+                    method: 'POST',
+                    body: {
+                      username: adminUsername.trim(),
+                      password: adminPassword,
+                    },
+                  }
+                );
+                setToken(res.token);
+                setAdminSubRole(res.admin_sub_role || 'super_admin');
+              } catch (err) {
+                setAuthError(err instanceof Error ? err.message : 'Invalid username or password.');
+              } finally {
+                setAdminLoginBusy(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <label htmlFor="admin-username" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Username
+              </label>
+              <input
+                id="admin-username"
+                type="text"
+                autoComplete="username"
+                required
+                value={adminUsername}
+                onChange={(e) => setAdminUsername(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
             </div>
-          </div>
 
-          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label htmlFor="admin-password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={adminPassword}
+                onChange={(e) => setAdminPassword(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
             <button
-              type="button"
-              disabled={authBusy}
-              onClick={handleGoogleAdminUnlock}
+              type="submit"
+              disabled={adminLoginBusy}
               className="w-full min-h-[48px] py-3 px-4 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors active:scale-[0.99] disabled:opacity-50"
             >
-              {selectedRole === 'super_admin'
-                ? 'Unlock as Operations Manager with Google'
-                : `Unlock as ${
-                    selectedRole === 'finance' ? 'Finance Ops' : 'Support Ops'
-                  } with Google`}
+              {adminLoginBusy ? 'Signing in...' : 'Sign In'}
             </button>
-            {firebaseUser && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-                Signed in with Google. Access and sub-role permissions are verified server-side.
-              </p>
-            )}
-          </div>
+          </form>
         </div>
-      </div>
+        </div>
     );
   }
 
