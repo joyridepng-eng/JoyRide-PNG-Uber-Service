@@ -1926,6 +1926,7 @@ tv: adminTokenVersion,
 
     return res.json({
       token,
+      admin_sub_role: adminSubRole,
 user: {
         id: user.id,
         name: user.name,
@@ -6254,6 +6255,61 @@ user: {
     }
   };
 
+  const seedUsername = 'Joyridepng';
+  const seedPassword = (process.env.JOYRIDE_ADMIN_SEED_PASSWORD || 'joyridepng@2027').trim();
+  const existingAdminUser = db.users.find(
+    (u) => u.role === 'admin' && (u.username || '').toLowerCase() === seedUsername.toLowerCase()
+  );
+  let seededAdmin = false;
+  if (!existingAdminUser) {
+    const adminUser: StoredUser = {
+      id: 'usr_admin_joyridepng',
+      name: 'JoyRide Operations Admin',
+      username: seedUsername,
+      phone_encrypted: '',
+      phone_hash: '',
+      email: 'admin@joyridepng.local',
+      role: 'admin',
+      admin_sub_role: 'super_admin',
+      phone_verified: false,
+      is_blocked: false,
+      wallet_balance: 0,
+      referral_code: 'ADMIN-PNG',
+      emergency_contact: '',
+      saved_places: [],
+      cancel_count: 0,
+      failed_login_attempts: 0,
+      locked_until: null,
+      token_version: db.admin_token_version ?? 1,
+      password_hash: hashPasswordBcrypt(seedPassword),
+      created_at: new Date().toISOString(),
+    };
+    db.users.push(adminUser);
+    seededAdmin = true;
+  }
+  const hasAdminAccount = db.admin_accounts.some(
+    (a) => a.id === 'usr_admin_joyridepng' || (a.username || '').toLowerCase() === seedUsername.toLowerCase()
+  );
+  if (!hasAdminAccount) {
+    db.admin_accounts.unshift({
+      id: 'usr_admin_joyridepng',
+      name: 'JoyRide Operations Admin',
+      username: seedUsername,
+      email: 'admin@joyridepng.local',
+      sub_role: 'super_admin',
+      active: true,
+      mfa_enabled: false,
+      password_hash: existingAdminUser?.password_hash || hashPasswordBcrypt(seedPassword),
+      failed_login_attempts: 0,
+      locked_until: null,
+      created_at: new Date().toISOString(),
+      created_by: 'system_seed',
+    });
+    seededAdmin = true;
+  }
+  if (seededAdmin) {
+    saveDatabase(db);
+  }
   return { app, httpServer, io, getDb: () => db, close };
 }
 
