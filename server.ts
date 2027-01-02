@@ -1919,22 +1919,20 @@ export async function createJoyRideServer(options?: {
     const token = signAccessToken({
       sub: user.id,
       role: 'admin',
-      admin_sub_role: adminSubRole,
-      tv: adminTokenVersion,
+      name: user.name || user.username || 'Administrator',
+tv: adminTokenVersion,
       sid: sessionId,
     });
 
     return res.json({
       token,
-      admin_sub_role: adminSubRole,
-      user: {
+user: {
         id: user.id,
         name: user.name,
         username: user.username,
         email: user.email,
         role: user.role,
-        admin_sub_role: adminSubRole,
-      },
+},
     });
   });
   app.post('/api/auth/refresh', refreshRateLimiter, (req, res) => {
